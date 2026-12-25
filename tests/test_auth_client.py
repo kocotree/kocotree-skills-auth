@@ -31,6 +31,29 @@ def _response(data):
     return response
 
 
+class AuthEndpointTest(unittest.TestCase):
+    def test_default_login_uses_platform_without_environment_proxy(self):
+        with patch.dict("os.environ", {}, clear=True):
+            client = _load_auth_client()
+        origin = "https://kocotree-skills-auth.kktree.cn"
+        response = _response({
+            "code": 0, "data": {"authorize_url": "test-url", "state": "test-state"},
+        })
+        with patch.object(client.requests, "get", return_value=response) as get:
+            self.assertEqual(client._get_auth_url(), ("test-url", "test-state"))
+        get.assert_called_once_with(
+            origin + "/api/v1/auth/login",
+            proxies={"no_proxy": "kocotree-skills-auth.kktree.cn"},
+            timeout=10,
+        )
+
+    def test_custom_endpoint_keeps_environment_proxy_settings(self):
+        with patch.dict("os.environ", {"AUTH_SERVICE_URL": "http://localhost:5050/"}):
+            client = _load_auth_client()
+        self.assertEqual(client.AUTH_SERVICE_URL, "http://localhost:5050")
+        self.assertIsNone(client._AUTH_PROXIES)
+
+
 class RefreshTokenTest(unittest.TestCase):
     """验证 Token 刷新及用户信息同步行为。"""
 
@@ -118,6 +141,7 @@ class RefreshTokenTest(unittest.TestCase):
         self.assertEqual(saved_data["local_setting"], "keep")
         get_mock.assert_called_once_with(
             f"{self.auth_client.AUTH_SERVICE_URL}/api/v1/auth/verify",
+            proxies=self.auth_client._AUTH_PROXIES,
             headers={"Authorization": "Bearer new-access-token"},
             timeout=10,
         )

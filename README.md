@@ -124,4 +124,4 @@ def my_api():
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `AUTH_SERVICE_URL` | `http://localhost:5050` | auth 服务地址 |
+| `AUTH_SERVICE_URL` | `https://kocotree-skills-auth.kktree.cn` | 认证服务地址。开发环境可显式指定本地入口。 |

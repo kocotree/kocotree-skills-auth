@@ -15,7 +15,7 @@
     # 后续：直接带 token 请求，过期自动刷新
 
 环境变量：
-    AUTH_SERVICE_URL  auth 服务地址，默认 http://localhost:5050
+    AUTH_SERVICE_URL  auth 服务地址，默认 https://kocotree-skills-auth.kktree.cn
     AUTH_TOKEN_PATH   本地 token 存储路径，默认 ~/.kocotree-skills/auth.json
 """
 
@@ -31,7 +31,13 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://121.40.167.37:5050")
+_AUTH_ORIGIN = "https://kocotree-skills-auth.kktree.cn"
+AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", _AUTH_ORIGIN).rstrip("/")
+# Bypass environment proxies only for the production authentication endpoint.
+_AUTH_PROXIES = (
+    {"no_proxy": "kocotree-skills-auth.kktree.cn"}
+    if AUTH_SERVICE_URL == _AUTH_ORIGIN else None
+)
 _DEFAULT_TOKEN_PATH = os.path.join(Path.home(), ".kocotree-skills", "auth.json")
 _token_path = os.getenv("AUTH_TOKEN_PATH", _DEFAULT_TOKEN_PATH)
 _pending_path = os.path.join(Path.home(), ".kocotree-skills", ".auth_pending")
@@ -188,6 +194,7 @@ def _sync_user_info(access_token):
     try:
         resp = requests.get(
             f"{AUTH_SERVICE_URL}/api/v1/auth/verify",
+            proxies=_AUTH_PROXIES,
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=10,
         )
@@ -235,6 +242,7 @@ def _refresh():
     try:
         resp = requests.post(
             f"{AUTH_SERVICE_URL}/api/v1/auth/refresh",
+            proxies=_AUTH_PROXIES,
             json={"refresh_token": current_data["refresh_token"]},
             timeout=10,
         )
@@ -264,7 +272,7 @@ def _refresh():
 
 def _get_auth_url():
     """请求 auth 服务获取飞书授权链接和 state。"""
-    resp = requests.get(f"{AUTH_SERVICE_URL}/api/v1/auth/login", timeout=10)
+    resp = requests.get(f"{AUTH_SERVICE_URL}/api/v1/auth/login", proxies=_AUTH_PROXIES, timeout=10)
     result = resp.json()
     if result.get("code") != 0:
         raise RuntimeError(f"Failed to get authorize URL: {result.get('msg')}")
@@ -279,6 +287,7 @@ def _poll_token(state):
         try:
             resp = requests.get(
                 f"{AUTH_SERVICE_URL}/api/v1/auth/poll",
+                proxies=_AUTH_PROXIES,
                 params={"state": state},
                 timeout=10,
             )
